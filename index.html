@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leefstijlschema</title>
+<meta name="claude:search" content="Persoonlijke leefstijl-app voor de telefoon bij wekelijkse injecties: dagelijkse checklist voor water, eiwit, groente, koolhydraten en bewegen, een weekschema met ploegendiensten en maaltijdtijden, een injectielog met prikplekrotatie, een gewichtsgrafiek, maaltijdfoto's met een koolhydraatschatting en een stemmingskalender voor stress, energie en slaap. Lijkt op een habit tracker of medicijndagboek in de stijl van een medicijndoosje.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rustig, praktisch, aanmoedigend; geen medisch advies
+   IDEA: een medicijndoosje / apothekerslabel dat je dagelijks openklapt
+   PICTURE: de dag-checklist zelf, bovenaan, met grote waterteller en voortgangsring
+   COLOUR and TYPE: wit, smaragd #00a86b, roze #ffd6e0, zwart; Schibsted Grotesk
+   LAYOUT: telefoon eerst, één kolom tot 720px, tabs als labelstrook */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf7f0);--mut:light-dark(#5b625e,#9db8aa);--g:#00a86b;--gi:light-dark(#00804f,#3fd69a);--p:light-dark(#ffd6e0,#3a1f28);--pi:light-dark(#5a1a2c,#ffd6e0);--ln:light-dark(#e3e7e5,#17362a);--card:light-dark(#f6f8f7,#0a2118)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 40px}
+header{background:var(--g);color:#fff}
+header .wrap{padding-top:20px;padding-bottom:18px}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0 0 4px;font-weight:800}
+.sub{opacity:.92;margin:0}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:2px solid #fff;margin-top:14px}
+.lab div{padding:10px 12px}.lab div+div{border-left:2px solid #fff}
+.lab b{display:block;font-size:22px;line-height:1.1}.lab span{font-size:13px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--ink)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav a{flex:none;padding:12px 12px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
+nav a.on{border-color:var(--g);color:var(--gi)}
+h2{font-size:24px;line-height:1.1;margin:22px 0 10px}
+h3{font-size:17px;margin:18px 0 6px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chk{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln);cursor:pointer}
+.chk input{width:26px;height:26px;accent-color:var(--g);flex:none}
+.chk small{display:block;color:var(--mut);font-size:13px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;min-width:44px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+select,input[type=number],input[type=date],input[type=text],textarea{min-height:44px;padding:8px 10px;border:2px solid var(--ln);background:var(--card);width:100%}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.water{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:8px 0}
+.glasses{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.gl{width:22px;height:30px;border:2px solid var(--g);border-top-width:0;border-radius:0 0 5px 5px}.gl.f{background:var(--g)}
+.big{font-size:44px;font-weight:800;line-height:1}
+.ring{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--p);color:var(--pi);padding:14px 16px;margin-top:16px}
+.meal{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.meal b{font-size:20px;white-space:nowrap}.meal small{color:var(--mut);display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.box{background:var(--card);padding:12px 14px;margin:8px 0}
+.note{font-size:13px;color:var(--mut)}
+.warn{background:var(--p);color:var(--pi);padding:12px 14px;font-size:14px;margin:14px 0}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:left}th{font-size:13px;color:var(--mut)}
+.num{text-align:right;white-space:nowrap}
+.day{display:grid;grid-template-columns:5.5em minmax(0,1fr) 7.5em;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln)}
+.day.today{background:var(--card)}.tag{display:inline-block;background:var(--g);color:#fff;font-size:13px;padding:1px 7px;margin-right:4px}
+.tag.p{background:var(--p);color:var(--pi)}
+.fig{position:relative;min-height:240px;margin:8px 0}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+section[hidden]{display:none}
+label.btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;font-weight:600;cursor:pointer;border:2px solid var(--g)}label.btn.pri{background:var(--g);color:#fff}
+.smi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.smi button{font-size:22px;padding:0;border-color:var(--ln)}
+.kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;text-align:center}.kal span{font-size:13px;color:var(--mut)}
+.kal button{aspect-ratio:1;min-height:0;min-width:0;border:0;background:var(--card);font-size:14px;padding:0}.kal button.nu{outline:2px solid var(--ink)}.kal button:disabled{opacity:.35}
+.mealc{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}.mealc img{width:96px;height:96px;object-fit:cover}.mealc>div:only-child{grid-column:1/-1}
+@media(max-width:600px){table{font-size:14px}.day{grid-template-columns:4.6em minmax(0,1fr) 6.8em}}
+@media(prefers-reduced-motion:no-preference){.gl{transition:background .2s}}
+</style></head><body>
+<header><div class="wrap">
+<h1>Leefstijlschema</h1>
+<p class="sub" id="hsub">Start Mounjaro</p>
+<div class="lab"><div><span>Volgende injectie</span><b id="hinj">–</b><span id="hinj2"></span></div><div><span>Doel deze week</span><b id="hgoal">–</b><span id="hgoal2"></span></div></div>
+</div></header>
+<nav><div class="wrap" id="nav">
+<a href="#vandaag">Vandaag</a><a href="#gevoel">Gevoel</a><a href="#week">Weekschema</a><a href="#eten">Eten</a><a href="#injecties">Injecties</a><a href="#gewicht">Gewicht</a><a href="#instellingen">Instellingen</a>
+</div></nav>
+<main class="wrap">
+<section id="vandaag"></section>
+<section id="gevoel" hidden></section><section id="week" hidden></section>
+<section id="eten" hidden></section>
+<section id="injecties" hidden></section>
+<section id="gewicht" hidden></section>
+<section id="instellingen" hidden></section>
+<p class="note" id="sync">Gegevens worden op dit apparaat bewaard.</p>
+<p class="note">Algemene leefstijlrichtlijnen, geen medisch advies. Dosering, ophogen en bloedsuikermedicatie altijd volgens je arts, POH/diabetesverpleegkundige en de bijsluiter.</p>
+</main>
+<script type="module" src="app.js"></script></body></html>
