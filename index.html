@@ -2,6 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Leefstijlschema</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#00a86b"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Persoonlijke leefstijl-app voor de telefoon bij wekelijkse injecties: dagelijkse checklist voor water, eiwit, groente, koolhydraten en bewegen, een weekschema met ploegendiensten en maaltijdtijden, een injectielog met prikplekrotatie, een gewichtsgrafiek, maaltijdfoto's met een koolhydraatschatting en een stemmingskalender voor stress, energie en slaap. Lijkt op een habit tracker of medicijndagboek in de stijl van een medicijndoosje.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -81,4 +82,5 @@ label.btn{display:flex;align-items:center;justify-content:center;min-height:44px
 <p class="note" id="sync">Gegevens worden op dit apparaat bewaard.</p>
 <p class="note">Algemene leefstijlrichtlijnen, geen medisch advies. Dosering, ophogen en bloedsuikermedicatie altijd volgens je arts, POH/diabetesverpleegkundige en de bijsluiter.</p>
 </main>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js"></script>
+<script>if("serviceWorker"in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body></html>
