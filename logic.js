@@ -70,13 +70,17 @@ export function parseKh(antwoord) {
   const kh = Math.round(Number(String(o.kh ?? "").toString().replace(",", ".")));
   if (!Number.isFinite(kh) || kh < 0 || kh > 1000) return null;
   const s = (v, n) => String(v ?? "").slice(0, n);
-  return { gerecht: s(o.gerecht, 80), kh, zeker: ["laag", "midden", "hoog"].includes(o.zeker) ? o.zeker : "midden", tip: s(o.tip, 240) };
+  const r = { gerecht: s(o.gerecht, 80), kh, zeker: ["laag", "midden", "hoog"].includes(o.zeker) ? o.zeker : "midden", tip: s(o.tip, 240) };
+  const ew = Math.round(Number(String(o.eiwit ?? "").replace(",", ".")));
+  if (o.eiwit != null && o.eiwit !== "" && Number.isFinite(ew) && ew >= 0 && ew <= 500) r.eiwit = ew;
+  return r;
 }
+export const eiwitTotaal = (maaltijden) => (maaltijden || []).reduce((s, m) => s + (Number(m.eiwit) > 0 ? Number(m.eiwit) : 0), 0);
 
 export const KH_PROMPT = (moment, notitie) =>
   "Je helpt iemand met diabetes type 2 koolhydraten bij te houden. Schat de koolhydraten van deze maaltijd" +
   (moment ? " (" + moment + ")" : "") + (notitie ? ". Omschrijving van de gebruiker: " + notitie : "") +
-  '. Antwoord ALLEEN met JSON: {"gerecht": korte naam in het Nederlands, "kh": geschatte grammen koolhydraten als getal, "zeker": "laag" | "midden" | "hoog", "tip": één korte, vriendelijke tip in het Nederlands om minder koolhydraten te eten}. Geen medisch advies over medicatie.';
+  '. Antwoord ALLEEN met JSON: {"gerecht": korte naam in het Nederlands, "kh": geschatte grammen koolhydraten als getal, "eiwit": geschatte grammen eiwit als getal, "zeker": "laag" | "midden" | "hoog", "tip": één korte, vriendelijke tip in het Nederlands om minder koolhydraten te eten}. Geen medisch advies over medicatie.';
 
 // 5-ploegendienst: een vaste cyclus vanaf een ankerdag. V=vroeg, L=laat, N=nacht, -=vrij.
 export const PLOEG = { V: "vroeg", L: "laat", N: "nacht", "-": "vrij", F: "vrij", R: "vrij" };
@@ -144,7 +148,7 @@ export function reeks(dagVan, set, vandaag) {
 }
 
 // Export voor arts of diëtist
-export const CSV_KOP = ["datum", "dienst", "score", "water_glazen", "stappen", "bewegen_min", "gewicht_kg", "taille_cm", "bloedsuiker", "misselijk", "braken", "diarree", "obstipatie", "stemming", "stress", "energie", "slaap", "uren_slaap", "kh_g", "injectie_mg", "prikplek", "notitie"];
+export const CSV_KOP = ["datum", "dienst", "score", "water_glazen", "stappen", "bewegen_min", "gewicht_kg", "taille_cm", "bloedsuiker", "misselijk", "braken", "diarree", "obstipatie", "stemming", "stress", "energie", "slaap", "uren_slaap", "kh_g", "eiwit_g", "injectie_mg", "prikplek", "notitie"];
 /** CSV met ; (Nederlandse Excel), één regel per dag met gegevens. */
 export function naarCsv(mem, set) {
   const v = Object.values(mem || {}), dagen = new Set();
@@ -153,8 +157,8 @@ export function naarCsv(mem, set) {
   const num = (x) => (x === "" || x == null ? "" : String(x).replace(".", ","));
   const rijen = [...dagen].sort().map((d) => {
     const x = mem["d-" + d] || {}, i = mem["i-" + d], [n, t] = score(x, set, d);
-    const kh = khTotaal(v.filter((m) => m && m.k && m.k.startsWith("f-" + d + "-")));
-    return [d, dienstVoor(x, set, d), heeftData(x) ? n + "/" + t : "", x.water, x.steps, x.walk, num(x.kg), num(x.taille), num(x.bg), x.mis, x.braken ? 1 : "", x.diarree ? 1 : "", x.obstipatie ? 1 : "", x.stem, x.stress, x.energie, x.slaap, num(x.uren), kh || "", i ? num(i.mg) : "", i ? i.site : "", x.note].map(c).join(";");
+    const fm = v.filter((m) => m && m.k && m.k.startsWith("f-" + d + "-")), kh = khTotaal(fm), ew = eiwitTotaal(fm);
+    return [d, dienstVoor(x, set, d), heeftData(x) ? n + "/" + t : "", x.water, x.steps, x.walk, num(x.kg), num(x.taille), num(x.bg), x.mis, x.braken ? 1 : "", x.diarree ? 1 : "", x.obstipatie ? 1 : "", x.stem, x.stress, x.energie, x.slaap, num(x.uren), kh || "", ew || "", i ? num(i.mg) : "", i ? i.site : "", x.note].map(c).join(";");
   });
   return [CSV_KOP.join(";"), ...rijen].join("\n");
 }
@@ -176,3 +180,26 @@ export const leesBackup = (txt) => {
   }
   return Object.keys(uit).length ? uit : null;
 };
+
+// Gewicht
+/** Voortgang t.o.v. start en streefgewicht. null als start of huidig gewicht ontbreekt. */
+export function gewichtVoortgang(kg0, nu, goal) {
+  kg0 = +kg0; nu = +nu; goal = +goal;
+  if (!(kg0 > 0) || !(nu > 0)) return null;
+  const af = Math.round((kg0 - nu) * 10) / 10, pct = Math.round((af / kg0) * 1000) / 10;
+  const r = { af, pct, mijlpaal: [15, 10, 5].find((p) => pct >= p) || 0 };
+  if (goal > 0 && goal < kg0) { r.rest = Math.max(0, Math.round((nu - goal) * 10) / 10); r.doelPct = Math.max(0, Math.min(100, Math.round(((kg0 - nu) / (kg0 - goal)) * 100))); }
+  return r;
+}
+/** Gemiddeld verlies per week tussen eerste en laatste meting (pts gesorteerd, {d, kg}). */
+export const perWeek = (pts) => { if (!pts || pts.length < 2) return null; const dg = diff(pts[0].d, pts.at(-1).d); return dg < 7 ? null : Math.round(((pts[0].kg - pts.at(-1).kg) / dg) * 7 * 10) / 10; };
+
+// Bloedsuiker (mmol/L): richtwaarden bij diabetes type 2 (NHG): 4-8 nuchter / voor maaltijd, onder 4 is een hypo.
+export const bgLabel = (v) => { v = +v; return !(v > 0) ? null : v < 4 ? "laag" : v <= 8 ? "goed" : v <= 10 ? "hoog" : "te hoog"; };
+
+// Agenda: wekelijkse injectie als .ics met herinnering
+export function injectieIcs(start, tijd = "09:00", nu = new Date()) {
+  const [h, m] = String(tijd || "09:00").split(":").map((x) => pad(+x || 0));
+  const st = start.replace(/-/g, "") + "T" + h + m + "00", stamp = nu.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Leefstijl//NL", "CALSCALE:GREGORIAN", "BEGIN:VEVENT", "UID:injectie-" + start + "@leefstijl", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT15M", "RRULE:FREQ=WEEKLY", "SUMMARY:Mounjaro-injectie", "DESCRIPTION:Wekelijkse injectie. Leg hem vast in de app (Injecties).", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Mounjaro-injectie", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}

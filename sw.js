@@ -1,5 +1,5 @@
 // Netwerk eerst (altijd nieuwste versie), cache als je offline bent.
-const C = "leefstijl-v1";
+const C = "leefstijl-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(["./", "index.html", "app.js", "logic.js", "config.js", "manifest.webmanifest", "icon-192.png"]))); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {

@@ -38,7 +38,7 @@ button{min-height:44px;min-width:44px;padding:0 14px;border:2px solid var(--ink)
 button.pri{background:var(--g);border-color:var(--g);color:#fff}
 select,input[type=number],input[type=date],input[type=text],textarea{min-height:44px;padding:8px 10px;border:2px solid var(--ln);background:var(--card);width:100%}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
-.water{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:8px 0}
+.water{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:10px;align-items:center;margin:8px 0}
 .glasses{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .gl{width:22px;height:30px;border:2px solid var(--g);border-top-width:0;border-radius:0 0 5px 5px}.gl.f{background:var(--g)}
 .big{font-size:44px;font-weight:800;line-height:1}
@@ -61,6 +61,13 @@ label.btn{display:flex;align-items:center;justify-content:center;min-height:44px
 .kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;text-align:center}.kal span{font-size:13px;color:var(--mut)}
 .kal button{aspect-ratio:1;min-height:0;min-width:0;border:0;background:var(--card);font-size:14px;padding:0}.kal button.nu{outline:2px solid var(--ink)}.kal button:disabled{opacity:.35}.kal button{position:relative;line-height:1.1}.kal button small{display:block;font-size:10px;opacity:.8}.kal button.inj::after{content:'';position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--pi)}
 .mealc{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}.mealc img{width:96px;height:96px;object-fit:cover}.mealc>div:only-child{grid-column:1/-1}
+body{padding-bottom:76px}
+.inp{display:flex;gap:6px;align-items:stretch}.inp>input,.inp>textarea{flex:1}
+button.bin{border-color:var(--ln);padding:0;width:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--mut)}button.bin:hover,button.bin:focus-visible{color:#c62828;border-color:#c62828}
+button svg{vertical-align:-4px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:2px solid var(--ink)}#bar .wrap{display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}#bar span{flex:1;color:var(--mut);font-size:14px}#bar button{min-width:120px}
+#toast{position:fixed;width:max-content;left:50%;transform:translateX(-50%);bottom:84px;z-index:7;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px)}#toast button{background:transparent;color:var(--bg);border-color:var(--bg);min-height:36px}#toast[hidden]{display:none}
+.bar{height:10px;background:var(--ln);margin:8px 0}.bar i{display:block;height:100%;background:var(--g)}
 @media(max-width:600px){table{font-size:14px}.day{grid-template-columns:4.6em minmax(0,1fr) 6.8em}}
 @media(prefers-reduced-motion:no-preference){.gl{transition:background .2s}}
 </style></head><body>
@@ -82,5 +89,7 @@ label.btn{display:flex;align-items:center;justify-content:center;min-height:44px
 <p class="note" id="sync">Gegevens worden op dit apparaat bewaard.</p>
 <p class="note">Algemene leefstijlrichtlijnen, geen medisch advies. Dosering, ophogen en bloedsuikermedicatie altijd volgens je arts, POH/diabetesverpleegkundige en de bijsluiter.</p>
 </main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="bar" hidden><div class="wrap"><span id="st">Alles wordt automatisch bewaard</span><button id="save">Opslaan</button></div></div>
 <script type="module" src="app.js"></script>
 <script>if("serviceWorker"in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body></html>

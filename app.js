@@ -10,6 +10,20 @@ const timers={};
 function put(k,v){v={...v,k};mem[k]=v;try{localStorage.setItem('ls:'+k,JSON.stringify(v))}catch(e){}
  if(db){clearTimeout(timers[k]);timers[k]=setTimeout(()=>db.collection('data/users/'+uid).doc(k).set(v).catch(()=>{}),700)}}
 function setD(d,f){put('d-'+d,{...D(d),...f})}
+/** Verwijdert een onderdeel overal (ook in je account, met grafsteen zodat het niet terugkomt). Geeft het oude terug. */
+function wis(k){const oud=mem[k];if(!oud)return null;delete mem[k];try{localStorage.removeItem('ls:'+k)}catch(e){}
+ if(db){clearTimeout(timers[k]);db.collection('data/users/'+uid).doc(k).set({k,del:1}).catch(()=>{})}return oud}
+let undo=null,naToast=null,toastT;
+/** Korte melding onderin; met herstel krijg je 'Ongedaan maken'. na() draait als niet hersteld is. */
+function toast(msg,herstel,na){const el=document.getElementById('toast');if(naToast){const f=naToast;naToast=null;f()}undo=herstel||null;naToast=na||null;
+ el.innerHTML='<span>'+esc(msg)+'</span>'+(herstel?'<button data-u="1">Ongedaan maken</button>':'');el.hidden=false;clearTimeout(toastT);
+ toastT=setTimeout(()=>{el.hidden=true;undo=null;if(naToast){const f=naToast;naToast=null;f()}},herstel?7000:2200)}
+const BIN='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+const prul=(attr,lab)=>'<button type="button" class="bin" '+attr+' aria-label="'+esc(lab)+' wissen" title="Wissen">'+BIN+'</button>';
+/** Invoerveld met prullenbak ernaast. soort: n (getal) of f (tekst). */
+function veld(lab,key,v,attr='',soort='n',hint=''){const w=v??'';
+ const inp=soort==='t'?'<textarea rows="'+(attr||2)+'" data-f="'+key+'"'+(hint?' placeholder="'+esc(hint)+'"':'')+'>'+esc(w)+'</textarea>':'<input type="number" '+attr+' data-n="'+key+'" value="'+esc(w)+'">';
+ return '<label>'+lab+'<span class="inp">'+inp+prul('data-wis="'+key+'"',lab.replace(/<[^>]+>/g,''))+'</span></label>'}
 const weekNo=d=>L.weekNo(S().start,d);
 const stepGoal=w=>L.stepGoal(S().steps0,w);
 const walkGoal=L.walkGoal,doseFor=L.doseFor,CHK=L.CHK;
@@ -36,13 +50,14 @@ function vVandaag(){const x=D(cur),w=Math.max(1,weekNo(cur)),sh=dienst(cur),[n,t
  const mx=x.med||{},mt=MT[sh];h+='<h3>Medicijnen</h3>'+['ontbijt','avond','slapen'].map(m=>(s.meds||[]).filter(z=>z.m===m).map(z=>'<label class="chk"><input type="checkbox" data-m="'+esc(z.id)+'"'+(mx[z.id]?' checked':'')+'><span><b>'+mt[m]+'</b> '+esc(z.n)+' · '+esc(z.d)+'<small>'+MN[m]+(sh!=='vrij'&&m!=='ontbijt'&&sh!=='vroeg'?' ('+SHIFT[sh].split(' (')[0].toLowerCase()+')':'')+'. '+esc(z.x)+'</small></span></label>').join('')).join('')+(sh==='nacht'?'<p class="note">Bij nachtdienst: vraag je apotheek op welk moment je je medicijnen het beste neemt.</p>':'');
  h+='<h3>Water ('+(x.water||0)+' van '+s.water+' glazen à 250 ml)</h3><div class="water"><button data-a="w-">−</button><div class="glasses">'+gl+'</div><button class="pri" data-a="w+">+</button><button data-a="w2" aria-label="Halve liter erbij">+½ L</button></div><p class="note">Drinkmomenten ('+SHIFT[sh].split(' (')[0].toLowerCase()+'): '+L.waterPlan(MT[sh],s.water).join(' · ')+'. Thee en koffie zonder suiker tellen mee.</p>'+(L.uitdroging(x,s)?'<div class="warn">Je hebt klachten en drinkt weinig. Mounjaro kan bij misselijkheid, braken of diarree uitdroging geven, en dat kan je nieren belasten. Drink kleine slokjes, vaak. Kun je niets binnenhouden, plas je weinig of word je duizelig: bel je huisarts.</div>':'');
  h+='<h3>Eten</h3>'+CHK.map(c=>'<label class="chk"><input type="checkbox" data-c="'+c[0]+'"'+(x[c[0]]?' checked':'')+'><span>'+c[1]+'<small>'+c[2]+'</small></span></label>').join('');
- h+='<h3>Bewegen</h3><div class="grid2"><label>Stappen <span class="note">doel '+stepGoal(w).toLocaleString('nl-NL')+'</span><input type="number" inputmode="numeric" data-n="steps" value="'+esc(x.steps??'')+'"></label><label>Bewegen (min) <span class="note">doel '+walkGoal(w)+'</span><input type="number" inputmode="numeric" data-n="walk" value="'+esc(x.walk??'')+'"></label></div>';
+ h+='<h3>Bewegen</h3><div class="grid2">'+veld('Stappen <span class="note">doel '+stepGoal(w).toLocaleString('nl-NL')+'</span>','steps',x.steps,'inputmode="numeric"')+veld('Bewegen (min) <span class="note">doel '+walkGoal(w)+'</span>','walk',x.walk,'inputmode="numeric"')+'</div>';
  if(isKracht(cur))h+='<label class="chk"><input type="checkbox" data-c="kracht"'+(x.kracht?' checked':'')+'><span>Krachtoefeningen thuis (15 min)<small>Stoel-squats, wandpush-ups, brug, 2×10. Spiermassa behouden tijdens afvallen.</small></span></label>';
- h+='<h3>Meten</h3><div class="grid2"><label>Bloedsuiker (mmol/L)<input type="number" step="0.1" inputmode="decimal" data-n="bg" value="'+esc(x.bg??'')+'"></label><label>Gewicht (kg)<input type="number" step="0.1" inputmode="decimal" data-n="kg" value="'+esc(x.kg??'')+'"></label><label>Buikomvang (cm)<input type="number" step="0.5" inputmode="decimal" data-n="taille" value="'+esc(x.taille??'')+'"></label></div><p class="note">Weeg 1× per week op je injectiedag, nuchter. Buikomvang 1× per maand, ter hoogte van de navel.</p>';
+ h+='<h3>Meten</h3><div class="grid2">'+veld('Bloedsuiker (mmol/L)','bg',x.bg,'step="0.1" inputmode="decimal"')+veld('Gewicht (kg)','kg',x.kg,'step="0.1" inputmode="decimal"')+veld('Buikomvang (cm)','taille',x.taille,'step="0.5" inputmode="decimal"')+'</div>'+(L.bgLabel(x.bg)?'<p class="note">Bloedsuiker '+String(x.bg).replace('.',',')+': <b>'+L.bgLabel(x.bg)+'</b>'+(+x.bg<4?'. Onder 4 is een hypo: eet of drink direct iets met suiker en meet na 15 min opnieuw.':'')+'</p>':'')+'<p class="note">Weeg 1× per week op je injectiedag, nuchter. Buikomvang 1× per maand, ter hoogte van de navel.</p>';
  h+='<label>Misselijkheid<select data-f="mis">'+['geen','licht','matig','erg'].map((v,i)=>'<option value="'+i+'"'+(+(x.mis||0)===i?' selected':'')+'>'+v+'</option>').join('')+'</select></label>';
  h+='<div class="row">'+[['braken','Braken'],['diarree','Diarree'],['obstipatie','Verstopping']].map(([k,t])=>'<label class="chk" style="border:0"><input type="checkbox" data-c="'+k+'"'+(x[k]?' checked':'')+'>'+t+'</label>').join('')+'</div>';
- h+='<label>Notitie<textarea rows="2" data-f="note">'+esc(x.note||'')+'</textarea></label>';
+ h+=veld('Notitie','note',x.note,2,'t');
  h+='<h3>Eetmomenten · '+SHIFT[sh]+'</h3>'+MEALS[sh].map(m=>'<div class="meal"><b>'+m[0]+'</b><div><strong>'+m[1]+'</strong><small>'+m[2]+'</small></div></div>').join('');
+ if(L.heeftData(x))h+='<p style="margin-top:18px"><button data-a="dagwis">'+BIN+' Alles van '+(cur===TODAY?'vandaag':nice(cur))+' wissen</button></p>';
  return h}
 
 function vWeek(){const base=add(TODAY,wk*7-((pd(TODAY).getDay()+6)%7));let h='<div class="row" style="margin-top:16px"><button data-a="wk-" aria-label="Vorige week">‹</button><h2 style="margin:0;flex:1;text-align:center">Week van '+nice(base)+'</h2><button data-a="wk+" aria-label="Volgende week">›</button></div><p class="note">'+(S().rooster?.aan?'Diensten komen uit je 5-ploegenrooster (Instellingen). Wijk je af, kies dan hier de dienst van die dag.':'Plan je diensten vooruit, of zet je 5-ploegenrooster aan bij Instellingen.')+'</p>';
@@ -54,13 +69,13 @@ function vWeek(){const base=add(TODAY,wk*7-((pd(TODAY).getDay()+6)%7));let h='<d
 const MOMENT=['Ontbijt','Lunch','Avondeten','Tussendoor'];
 const meals=d=>Object.values(mem).filter(v=>v.k&&v.k.startsWith('f-'+d+'-')).sort((a,b)=>a.k<b.k?-1:1);
 let assets=null,sample=null,bezig=false,melding='',bkmsg='';
-function vFotos(){const s=S(),m=meals(cur),tot=L.khTotaal(m);
+function vFotos(){const s=S(),m=meals(cur),tot=L.khTotaal(m),ew=L.eiwitTotaal(m);
  let h='<div class="row" style="margin-top:16px"><button data-a="prev" aria-label="Vorige dag">‹</button><h2 style="margin:0;flex:1;text-align:center">Eten '+(cur===TODAY?'vandaag':nice(cur))+'</h2><button data-a="next" aria-label="Volgende dag">›</button></div>';
- h+='<div class="ring"><div class="big">'+tot+' g</div><div>koolhydraten vandaag'+(s.khdoel?' · doel max '+esc(s.khdoel)+' g':'')+'<br><span style="font-size:13px">'+m.length+' maaltijd'+(m.length===1?'':'en')+' vastgelegd. Schattingen, geen exacte waarden.</span></div></div>';
+ h+='<div class="ring"><div class="big">'+tot+' g</div><div>koolhydraten'+(s.khdoel?' · doel max '+esc(s.khdoel)+' g':'')+'<br><b>'+ew+' g eiwit</b> van ± '+esc(s.prot)+' g<br><span style="font-size:13px">'+m.length+' maaltijd'+(m.length===1?'':'en')+' vastgelegd. Schattingen, geen exacte waarden.</span></div></div>';
  h+='<div class="box"><div class="grid2"><label>Moment<select id="fm">'+MOMENT.map(v=>'<option>'+v+'</option>').join('')+'</select></label><label>Wat at je? (optioneel)<input type="text" id="ft" placeholder="bijv. 2 eieren, 1 snee brood"></label></div>';
  h+='<div class="row" style="margin-top:10px"><label class="btn pri" style="flex:1">Foto maken<input id="ff" type="file" accept="image/*" capture="environment" hidden></label><button data-a="ftekst" style="flex:1">Alleen tekst</button></div>';
  h+='<p class="note" id="fmsg">'+esc(bezig?'Claude kijkt naar je maaltijd…':melding||(sample?'Claude schat de koolhydraten. Pas het getal aan als je het beter weet.':'Schatten met Claude werkt in de Claude-app als je bent ingelogd; je kunt het getal ook zelf invullen.'))+'</p></div>';
- h+=m.map(x=>'<div class="mealc">'+(x.img?'<img src="/_blob/'+encodeURIComponent(x.img)+'" alt="Foto van '+esc(x.gerecht||x.moment)+'">':'')+'<div><b>'+esc(x.moment)+'</b> · '+esc(x.gerecht||x.tekst||'Maaltijd')+(x.zeker?'<span class="note"> (zekerheid '+esc(x.zeker)+')</span>':'')+'<label class="row" style="margin:6px 0">Koolhydraten (g)<input type="number" inputmode="numeric" data-fk="'+esc(x.k)+'" value="'+esc(x.kh??'')+'" style="width:7em"></label>'+(x.tip?'<p class="note" style="margin:0">'+esc(x.tip)+'</p>':'')+'<button data-fdel="'+esc(x.k)+'" style="margin-top:6px">Verwijderen</button></div></div>').join('');
+ h+=m.map(x=>'<div class="mealc">'+(x.img?'<img src="/_blob/'+encodeURIComponent(x.img)+'" alt="Foto van '+esc(x.gerecht||x.moment)+'">':'')+'<div><b>'+esc(x.moment)+'</b> · '+esc(x.gerecht||x.tekst||'Maaltijd')+(x.zeker?'<span class="note"> (zekerheid '+esc(x.zeker)+')</span>':'')+'<div class="grid2" style="margin:6px 0"><label>Koolhydraten (g)<input type="number" inputmode="numeric" data-fk="'+esc(x.k)+'" value="'+esc(x.kh??'')+'"></label><label>Eiwit (g)<input type="number" inputmode="numeric" data-fe="'+esc(x.k)+'" value="'+esc(x.eiwit??'')+'"></label></div>'+(x.tip?'<p class="note" style="margin:0">'+esc(x.tip)+'</p>':'')+'<button data-fdel="'+esc(x.k)+'" style="margin-top:6px">'+BIN+' Verwijderen</button></div></div>').join('');
  return h}
 async function verklein(f){const b=await createImageBitmap(f),r=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise(ok=>c.toBlob(ok,'image/jpeg',.8))}
 async function nieuweMaaltijd(file){const moment=document.getElementById('fm').value,tekst=document.getElementById('ft').value.trim(),k='f-'+cur+'-'+Date.now();
@@ -77,21 +92,33 @@ function vEten(){const s=S();return vFotos()+'<h2>Eten bij Mounjaro</h2><div cla
 
 function vInj(){const l=injList(),s=S();let h='<h2>Injecties</h2><p>Eén keer per week op een vaste dag ('+DAG[pd(s.start).getDay()]+'dag). Startdatum '+nice(s.start)+'. Eerste maand 2,5 mg.</p>';
  h+='<h3>Zo injecteer je</h3><ol><li>Dop van de pen</li><li>Pennaald erop</li><li>2 dopjes eraf</li><li>Dosering zetten: helemaal doordraaien</li><li>Injecteren in de buik, 10 tellen laten zitten</li><li>Naald uit de buik halen</li><li>Pennaald van de pen afdraaien</li><li>Dop weer op de pen</li></ol><p class="note">Bewaar de pen die je gebruikt op kamertemperatuur, onder 25 °C.</p>';
- h+='<div class="box"><h3 style="margin-top:0">Injectie vastleggen</h3><div class="grid2"><label>Datum<input type="date" id="idt" value="'+(diff(s.start,TODAY)<0?s.start:TODAY)+'"></label><label>Dosis<select id="img">'+['2.5','5','7.5','10','12.5','15'].map(v=>'<option'+(v===(l.at(-1)?.mg||'2.5')?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label>Prikplek<select id="isite">'+SITES.map(v=>'<option'+(v===nextSite()?' selected':'')+'>'+v+'</option>').join('')+'</select></label><p><button class="pri" data-a="inj">Opslaan</button></p><p class="note">Afgesproken plek is de buik; wissel elke week links en rechts.</p></div>';
+ h+='<div class="box"><h3 style="margin-top:0">Injectie vastleggen</h3><div class="grid2"><label>Datum<input type="date" id="idt" value="'+(diff(s.start,TODAY)<0?s.start:TODAY)+'"></label><label>Dosis<select id="img">'+['2.5','5','7.5','10','12.5','15'].map(v=>'<option'+(v===(l.at(-1)?.mg||'2.5')?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div><label>Prikplek<select id="isite">'+SITES.map(v=>'<option'+(v===nextSite()?' selected':'')+'>'+v+'</option>').join('')+'</select></label><p><button class="pri" data-a="inj">Opslaan</button></p><div class="row"><label style="flex:1">Herinneringstijd<input type="time" data-s="injtijd" value="'+esc(s.injtijd||'09:00')+'"></label><button data-a="ics" style="align-self:end">Zet in mijn agenda</button></div><p class="note">Maakt een wekelijkse afspraak met melding op je vaste injectiedag (werkt met Google-, Apple- en Outlook-agenda).</p><p class="note">Afgesproken plek is de buik; wissel elke week links en rechts.</p></div>';
  const ob=L.dosisOpbouw(l.map(v=>({d:v.k.slice(2),mg:v.mg})),TODAY),td=L.teDichtBij(injDatums());
  if(ob)h+='<p>Nu <b>'+String(ob.mg).replace('.',',')+' mg</b>, week '+ob.weken+' op deze dosis.'+(ob.volgende?' Volgens de bijsluiter kan je arts na minstens 4 weken verhogen naar '+String(ob.volgende).replace('.',',')+' mg. Bespreek het; verhoog nooit zelf.':'')+'</p>';
  if(td.length)h+='<div class="warn">Er zitten minder dan 3 dagen tussen twee injecties ('+td.map(nice).join(', ')+'). Klopt de datum?</div>';
  h+='<h3>Vergeten?</h3><p>Binnen 4 dagen na je vaste dag: alsnog nemen. Meer dan 4 dagen: overslaan, volgende week gewoon verder. Nooit dubbel; altijd minstens 3 dagen tussen twee injecties.</p>';
- h+='<h3>Logboek</h3>'+(l.length?'<table><tr><th>Datum</th><th class="num">mg</th><th>Plek</th><th></th></tr>'+l.slice().reverse().map(v=>'<tr><td>'+nice(v.k.slice(2))+'</td><td class="num">'+esc(v.mg).replace('.',',')+'</td><td>'+esc(v.site)+'</td><td class="num"><button data-del="'+esc(v.k)+'" aria-label="Verwijder">×</button></td></tr>').join('')+'</table>':'<p class="note">Nog geen injecties. Je eerste staat gepland op '+nice(s.start)+'.</p>');
+ h+='<h3>Logboek</h3>'+(l.length?'<table><tr><th>Datum</th><th class="num">mg</th><th>Plek</th><th></th></tr>'+l.slice().reverse().map(v=>'<tr><td>'+nice(v.k.slice(2))+'</td><td class="num">'+esc(v.mg).replace('.',',')+'</td><td>'+esc(v.site)+'</td><td class="num">'+prul('data-del="'+esc(v.k)+'"','Injectie '+nice(v.k.slice(2)))+'</td></tr>').join('')+'</table>':'<p class="note">Nog geen injecties. Je eerste staat gepland op '+nice(s.start)+'.</p>');
  h+='<h3>Opbouwschema</h3><table><tr><th>Weken</th><th class="num">Dosis</th><th>Wanneer</th></tr><tr><td>1–4</td><td class="num">2,5 mg</td><td>'+nice(s.start)+' – '+nice(add(s.start,21))+' (afspraak)</td></tr><tr><td>vanaf 5</td><td class="num">?</td><td>vanaf '+nice(add(s.start,28))+': dosis volgens je arts</td></tr></table><p class="note">Pas de dosis nooit zelf aan.</p>';
  return h}
 
-function vGewicht(){const s=S(),pts=Object.values(mem).filter(v=>v.k&&v.k.startsWith('d-')&&v.kg).map(v=>({d:v.k.slice(2),kg:+v.kg})).sort((a,b)=>a.d<b.d?-1:1);
- const last=pts.at(-1)?.kg??(+s.kg0||''),bmi=last&&+s.len?last/((s.len/100)**2):0,dif=last&&+s.kg0?last-s.kg0:null;
- let h='<h2>Gewicht</h2>'+(!+s.kg0||!+s.len?'<p class="note">Vul je startgewicht en lengte in bij <a href="#instellingen">Instellingen</a>.</p>':'')+'<div class="grid2"><div class="box"><span class="note">Nu</span><div class="big">'+(last?String(last).replace('.',','):'–')+'</div>kg</div><div class="box"><span class="note">Verschil met start</span><div class="big">'+(dif===null?'–':(dif>0?'+':'')+dif.toFixed(1).replace('.',','))+'</div>kg · BMI '+(bmi?bmi.toFixed(1).replace('.',','):'–')+'</div></div>';
- h+='<div class="row"><input type="number" step="0.1" inputmode="decimal" id="kgin" placeholder="kg vandaag" style="flex:1"><button class="pri" data-a="kg">Opslaan</button></div>';
+const reeksVan=key=>Object.values(mem).filter(v=>v.k&&v.k.startsWith('d-')&&+v[key]>0).map(v=>({d:v.k.slice(2),kg:+v[key]})).sort((a,b)=>a.d<b.d?-1:1);
+const komma=v=>String(v).replace('.',',');
+function lijst(key,pts,eenheid,lab){return pts.length?'<table><tr><th>Datum</th><th class="num">'+eenheid+'</th><th></th></tr>'+pts.slice().reverse().slice(0,60).map(p=>'<tr><td>'+nice(p.d)+'</td><td class="num">'+komma(p.kg)+(lab?' <span class="note">'+lab(p.kg)+'</span>':'')+'</td><td class="num">'+prul('data-mw="'+key+'|'+p.d+'"',eenheid+' '+nice(p.d))+'</td></tr>').join('')+'</table>':''}
+function invoer(key,lab,step){return '<div class="box"><div class="grid2"><label>Datum<input type="date" id="'+key+'dt" value="'+TODAY+'" max="'+TODAY+'"></label><label>'+lab+'<input type="number" step="'+step+'" inputmode="decimal" id="'+key+'in"></label></div><p style="margin:8px 0 0"><button class="pri" data-a="meet" data-k="'+key+'">Opslaan</button></p></div>'}
+function vGewicht(){const s=S(),pts=reeksVan('kg'),bg=reeksVan('bg'),tl=reeksVan('taille');
+ const last=pts.at(-1)?.kg??(+s.kg0||''),bmi=last&&+s.len?last/((s.len/100)**2):0,vg=L.gewichtVoortgang(s.kg0,last,s.goal),pw=L.perWeek(pts);
+ let h='<h2>Gewicht</h2>'+(!+s.kg0||!+s.len?'<p class="note">Vul je startgewicht en lengte in bij <a href="#instellingen">Instellingen</a>.</p>':'')+'<div class="grid2"><div class="box"><span class="note">Nu</span><div class="big">'+(last?komma(last):'–')+'</div>kg · BMI '+(bmi?bmi.toFixed(1).replace('.',','):'–')+'</div><div class="box"><span class="note">Kwijt sinds start</span><div class="big">'+(vg?komma(vg.af):'–')+'</div>kg'+(vg?' · '+komma(vg.pct)+'%':'')+(pw!==null?'<br><span class="note">gem. '+komma(pw)+' kg per week</span>':'')+'</div></div>';
+ if(vg&&vg.doelPct!==undefined)h+='<div class="box"><div class="row" style="justify-content:space-between"><span>Naar streefgewicht '+komma(s.goal)+' kg</span><b>'+vg.doelPct+'%</b></div><div class="bar"><i style="width:'+vg.doelPct+'%"></i></div><span class="note">Nog '+komma(vg.rest)+' kg</span></div>';
+ if(vg&&vg.mijlpaal)h+='<p class="tag">Mijlpaal: '+vg.mijlpaal+'% van je startgewicht kwijt</p><p class="note">Al 5% minder gewicht geeft vaak een betere bloedsuiker en bloeddruk.</p>';
+ h+=invoer('kg','Gewicht (kg)','0.1');
  h+=pts.length>1?'<div class="fig"><svg id="chart" role="img" aria-label="Gewichtsverloop"></svg></div>':'<p class="note">Weeg 1× per week, zelfde dag en tijd (bijv. injectiedag, nuchter). Vanaf 2 metingen zie je hier een grafiek.</p>';
- h+=pts.length?'<table><tr><th>Datum</th><th class="num">kg</th></tr>'+pts.slice().reverse().map(p=>'<tr><td>'+nice(p.d)+'</td><td class="num">'+String(p.kg).replace('.',',')+'</td></tr>').join('')+'</table>':'';
+ h+=lijst('kg',pts,'kg');
+ const b7=bg.filter(p=>diff(p.d,TODAY)<7);
+ h+='<h2>Bloedsuiker</h2><p class="note">Richtwaarden bij diabetes type 2: 4 tot 8 mmol/L nuchter of vóór de maaltijd, tot 10 na de maaltijd. Onder 4 is een hypo. Je eigen streefwaarden spreek je af met je huisarts of POH.</p>'+(b7.length?'<p>Gemiddeld afgelopen 7 dagen: <b>'+komma(L.gem(b7.map(p=>p.kg)))+' mmol/L</b> ('+b7.length+' metingen)</p>':'');
+ h+=invoer('bg','Bloedsuiker (mmol/L)','0.1');
+ h+=bg.length>1?'<div class="fig"><svg id="chartbg" role="img" aria-label="Bloedsuikerverloop"></svg></div>':'';
+ h+=lijst('bg',bg,'mmol/L',L.bgLabel);
+ h+='<h2>Buikomvang</h2>'+invoer('taille','Buikomvang (cm)','0.5')+lijst('taille',tl,'cm');
  return h}
 
 function vSet(){const s=S();const f=(k,l,t='number',x='')=>'<label>'+l+'<input type="'+t+'" data-s="'+k+'" value="'+esc(s[k])+'" '+x+'></label>';
@@ -102,9 +129,9 @@ let kal=null,kalSoort='voortgang';
 function schaal(k,v){return '<div class="smi" role="group">'+L.SMILEYS.map(([n,e,t])=>'<button data-g="'+k+'" data-v="'+n+'" aria-pressed="'+(+v===n)+'" aria-label="'+n+' '+t+'"'+(+v===n?' style="background:'+L.kleurVoor(k,n)+';color:#fff;border-color:'+L.kleurVoor(k,n)+'"':'')+'>'+(k==='stem'?e:n)+'</button>').join('')+'</div>'}
 function vGevoel(){const x=D(cur);
  let h='<div class="row" style="margin-top:16px"><button data-a="prev" aria-label="Vorige dag">‹</button><h2 style="margin:0;flex:1;text-align:center">'+(cur===TODAY?'Vandaag, ':'')+nice(cur)+'</h2><button data-a="next" aria-label="Volgende dag">›</button></div>';
- h+=SCH.map(([k,t,u])=>'<h3>'+t+' <span class="note">'+u+'</span></h3>'+schaal(k,x[k])).join('');
- h+='<label>Uren geslapen<input type="number" step="0.5" inputmode="decimal" data-n="uren" value="'+esc(x.uren??'')+'"></label>';
- h+='<label>Hoe voel ik me?<textarea rows="3" data-f="gevoel" placeholder="Wat ging goed, wat was lastig?">'+esc(x.gevoel||'')+'</textarea></label>';
+ h+=SCH.map(([k,t,u])=>'<h3>'+t+' <span class="note">'+u+'</span></h3>'+schaal(k,x[k])).join('')+(SCH.some(([k])=>x[k])?'<p><button data-a="gvwis">'+BIN+' Scores van deze dag wissen</button></p>':'');
+ h+=veld('Uren geslapen','uren',x.uren,'step="0.5" inputmode="decimal"');
+ h+=veld('Hoe voel ik me?','gevoel',x.gevoel,3,'t','Wat ging goed, wat was lastig?');
  h+='<p class="note">Je stemming per maand zie je bij <a href="#kalender">Kalender</a>.</p>';
  const dagen=Array.from({length:7},(_,i)=>D(add(TODAY,-i))),vor=Array.from({length:7},(_,i)=>D(add(TODAY,-7-i)));
  h+='<h3>Afgelopen 7 dagen</h3><table><tr><th>Wat</th><th class="num">Gem.</th><th class="num">Week ervoor</th></tr>'+SCH.map(([k,t])=>'<tr><td>'+t+'</td><td class="num">'+(L.gem(dagen.map(d=>d[k]))??'–')+'</td><td class="num">'+(L.gem(vor.map(d=>d[k]))??'–')+'</td></tr>').join('')+'<tr><td>Uren slaap</td><td class="num">'+(L.gem(dagen.map(d=>+d.uren||NaN))??'–')+'</td><td class="num">'+(L.gem(vor.map(d=>+d.uren||NaN))??'–')+'</td></tr></table>';
@@ -127,15 +154,22 @@ function vKalender(){const s=S();if(!kal){const d=pd(cur);kal={j:d.getFullYear()
  return h}
 const V={vandaag:vVandaag,kalender:vKalender,gevoel:vGevoel,week:vWeek,eten:vEten,injecties:vInj,gewicht:vGewicht,instellingen:vSet};
 function tab(){const t=V[location.hash.slice(1)]?location.hash.slice(1):'vandaag';return t}
-function render(){const t=tab();head();for(const k in V){const el=document.getElementById(k);el.hidden=k!==t;if(k===t)el.innerHTML=V[k]()}
- document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));if(t==='gewicht')chart()}
-let ro;function chart(){const s=document.getElementById('chart');if(!s)return;const draw=()=>{const pts=Object.values(mem).filter(v=>v.k&&v.k.startsWith('d-')&&v.kg).map(v=>({d:v.k.slice(2),kg:+v.kg})).sort((a,b)=>a.d<b.d?-1:1);if(pts.length<2)return;
- const W=s.clientWidth,H=s.clientHeight,p=36,lo=Math.floor(Math.min(...pts.map(x=>x.kg))-1),hi=Math.ceil(Math.max(...pts.map(x=>x.kg))+1),t0=pd(pts[0].d),span=Math.max(1,diff(pts[0].d,pts.at(-1).d));
+function sel(el){if(!el||el===document.body||!main.contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);const a=Object.entries(el.dataset);return a.length?el.tagName.toLowerCase()+a.map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join(''):null}
+/** Werkt alleen de kop en de voortgangsbalk bij, zodat je focus en toetsenbord blijven staan. */
+function ververs(){const t=tab(),tmp=document.createElement('div');tmp.innerHTML=V[t]();const a=document.querySelector('#'+t+' .ring'),b=tmp.querySelector('.ring');if(a&&b)a.innerHTML=b.innerHTML;head()}
+function render(){const t=tab(),f=sel(document.activeElement);head();for(const k in V){const el=document.getElementById(k);el.hidden=k!==t;if(k===t)el.innerHTML=V[k]()}
+ if(f){const n=document.querySelector(f);if(n)try{n.focus({preventScroll:true})}catch(e){}}
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));if(t==='gewicht'){chart('chart','kg');chart('chartbg','bg','#c2185b')}
+ document.getElementById('bar').hidden=!['vandaag','gevoel','eten','instellingen'].includes(t);if(!f){vuil=false;document.getElementById('st').textContent='Alles wordt automatisch bewaard';document.getElementById('save').classList.remove('pri')}}
+const ros={};function chart(id,key,kleur='#00a86b'){const s=document.getElementById(id);if(!s)return;const draw=()=>{const pts=reeksVan(key);if(pts.length<2)return;
+ const W=s.clientWidth,H=s.clientHeight,p=36,lo=Math.floor(Math.min(...pts.map(x=>x.kg))-1),hi=Math.ceil(Math.max(...pts.map(x=>x.kg))+1),span=Math.max(1,diff(pts[0].d,pts.at(-1).d));
  const X=d=>p+(W-p-12)*diff(pts[0].d,d)/span,Y=k=>12+(H-p-12)*(hi-k)/(hi-lo);
- let g='';for(let i=0;i<=3;i++){const k=lo+(hi-lo)*i/3;g+='<line x1="'+p+'" x2="'+(W-8)+'" y1="'+Y(k)+'" y2="'+Y(k)+'" stroke="currentColor" opacity=".15"/><text x="'+(p-6)+'" y="'+(Y(k)+4)+'" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">'+Math.round(k)+'</text>'}
- g+='<polyline fill="none" stroke="#00a86b" stroke-width="3" points="'+pts.map(x=>X(x.d)+','+Y(x.kg)).join(' ')+'"/>'+pts.map(x=>'<circle cx="'+X(x.d)+'" cy="'+Y(x.kg)+'" r="4" fill="#00a86b"/>').join('');
+ let g='';if(key==='bg'){const a=Math.max(lo,4),b=Math.min(hi,8);if(b>a)g+='<rect x="'+p+'" width="'+(W-p-8)+'" y="'+Y(b)+'" height="'+(Y(a)-Y(b))+'" fill="#00a86b" opacity=".12"/>'}
+ for(let i=0;i<=3;i++){const k=lo+(hi-lo)*i/3;g+='<line x1="'+p+'" x2="'+(W-8)+'" y1="'+Y(k)+'" y2="'+Y(k)+'" stroke="currentColor" opacity=".15"/><text x="'+(p-6)+'" y="'+(Y(k)+4)+'" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">'+(Math.round(k*10)/10)+'</text>'}
+ if(key==='kg'&&+S().goal>=lo&&+S().goal<=hi)g+='<line x1="'+p+'" x2="'+(W-8)+'" y1="'+Y(+S().goal)+'" y2="'+Y(+S().goal)+'" stroke="'+kleur+'" stroke-dasharray="6 4"/>';
+ g+='<polyline fill="none" stroke="'+kleur+'" stroke-width="3" points="'+pts.map(x=>X(x.d)+','+Y(x.kg)).join(' ')+'"/>'+pts.map(x=>'<circle cx="'+X(x.d)+'" cy="'+Y(x.kg)+'" r="4" fill="'+kleur+'"/>').join('');
  g+='<text x="'+p+'" y="'+(H-10)+'" font-size="12" fill="currentColor" opacity=".7">'+nice(pts[0].d)+'</text><text x="'+(W-8)+'" y="'+(H-10)+'" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">'+nice(pts.at(-1).d)+'</text>';s.innerHTML=g};
- if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(s)}
+ if(ros[id])ros[id].disconnect();ros[id]=new ResizeObserver(draw);ros[id].observe(s)}
 
 const main=document.querySelector('main');
 main.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,x=D(cur);
@@ -147,29 +181,45 @@ main.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  else if(a==='bok'){const r=L.leesBackup(document.getElementById('bk').value);if(!r){bkmsg='Dit is geen geldige back-up of code.';render();return}for(const k in r)put(k,r[k]);bkmsg='Ingelezen: '+Object.keys(r).length+' onderdelen.';render()}
  else if(a==='csv'){const t=L.naarCsv(mem,S()),el=document.getElementById('csvuit');el.hidden=false;el.value=t;el.select();try{const u=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='leefstijl-'+TODAY+'.csv';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){console.warn('download lukte niet',e)}}
  else if(a==='wk-'||a==='wk+'){wk+=a==='wk+'?1:-1;render()}
- else if(a==='inj'){const d=document.getElementById('idt').value;if(!d)return;put('i-'+d,{mg:document.getElementById('img').value,site:document.getElementById('isite').value,t:Date.now()});render()}
- else if(a==='kg'){const v=parseFloat(document.getElementById('kgin').value);if(v>30&&v<400){setD(TODAY,{kg:v});render()}}
+ else if(a==='inj'){const d=document.getElementById('idt').value;if(!d)return;const oud=mem['i-'+d];put('i-'+d,{mg:document.getElementById('img').value,site:document.getElementById('isite').value,t:Date.now()});render();toast('Injectie van '+nice(d)+' opgeslagen',()=>{if(oud)put('i-'+d,oud);else wis('i-'+d);render()})}
+ else if(a==='meet'){const k=b.dataset.k,d=document.getElementById(k+'dt').value||TODAY,v=parseFloat(String(document.getElementById(k+'in').value).replace(',','.')),ok={kg:[30,400],bg:[1,40],taille:[40,250]}[k];
+  if(!(v>=ok[0]&&v<=ok[1])){toast('Vul een geldige waarde in ('+ok[0]+' tot '+ok[1]+').');return}const oud=D(d)[k];setD(d,{[k]:v});render();toast('Opgeslagen: '+String(v).replace('.',',')+' op '+nice(d),oud!==undefined?()=>{setD(d,{[k]:oud});render()}:()=>{setD(d,{[k]:''});render()})}
+ else if(b.dataset.mw){const[k,d]=b.dataset.mw.split('|'),oud=D(d)[k];setD(d,{[k]:''});render();toast('Meting van '+nice(d)+' gewist',()=>{setD(d,{[k]:oud});render()})}
+ else if(b.dataset.wis){const k=b.dataset.wis,d=cur,oud=x[k];if(oud===''||oud==null){const el=b.parentNode.querySelector('input,textarea');if(el)el.value='';return}setD(d,{[k]:''});render();toast('Gewist',()=>{setD(d,{[k]:oud});render()})}
+ else if(a==='dagwis'){const d=cur,oud=wis('d-'+d);render();if(oud)toast('Dag gewist',()=>{put('d-'+d,oud);render()})}
+ else if(a==='gvwis'){const d=cur,oud=Object.fromEntries(SCH.map(([k])=>[k,x[k]??''])),leeg=Object.fromEntries(SCH.map(([k])=>[k,'']));setD(d,leeg);render();toast('Scores gewist',()=>{setD(d,oud);render()})}
+ else if(a==='ics'){const t=L.injectieIcs(S().start,S().injtijd);try{const u=URL.createObjectURL(new Blob([t],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download='mounjaro-injectie.ics';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Agenda-bestand gemaakt. Open het om de herinnering toe te voegen.')}catch(e){toast('Downloaden lukte niet.')}}
  else if(a==='madd'){const s=S();put('set',{...s,meds:[...(s.meds||[]),{id:'m'+Date.now(),n:'Nieuw medicijn',d:'1 tablet',m:'ontbijt',x:''}]});render()}
- else if(a==='mdel'){const s=S();put('set',{...s,meds:(s.meds||[]).filter((z,i)=>i!==+b.dataset.i)});render()}
+ else if(a==='mdel'){const s=S(),oud=s.meds||[];put('set',{...s,meds:oud.filter((z,i)=>i!==+b.dataset.i)});render();toast('Medicijn verwijderd',()=>{put('set',{...S(),meds:oud});render()})}
  else if(a==='ftekst'){if(!document.getElementById('ft').value.trim()){melding='Typ eerst wat je at.';render();return}nieuweMaaltijd(null)}
  else if(a==='km-'||a==='km+'){const m=kal.m+(a==='km+'?1:-1);kal={j:kal.j+Math.floor(m/12),m:(m+12)%12};render()}
  else if(b.dataset.g){const v=+b.dataset.v,x=D(cur);setD(cur,{[b.dataset.g]:+x[b.dataset.g]===v?'':v});render()}
  else if(b.dataset.cal){cur=b.dataset.cal;location.hash='vandaag';render()}
- else if(b.dataset.fdel){const k=b.dataset.fdel,img=mem[k]?.img;delete mem[k];try{localStorage.removeItem('ls:'+k)}catch(e){}if(db)db.collection('data/users/'+uid).doc(k).delete().catch(()=>{});if(img&&assets)assets.delete(img).catch(()=>{});render()}
- else if(b.dataset.del){put(b.dataset.del,{del:1});delete mem[b.dataset.del];try{localStorage.removeItem('ls:'+b.dataset.del)}catch(e){}if(db)db.collection('data/users/'+uid).doc(b.dataset.del).delete().catch(()=>{});render()}});
+ else if(b.dataset.fdel){const k=b.dataset.fdel,oud=wis(k);render();if(oud)toast('Maaltijd verwijderd',()=>{put(k,oud);render()},()=>{if(oud.img&&assets)assets.delete(oud.img).catch(()=>{})})}
+ else if(b.dataset.del){const k=b.dataset.del,oud=wis(k);render();if(oud)toast('Injectie van '+nice(k.slice(2))+' verwijderd',()=>{put(k,oud);render()})}});
 main.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='ff'){const f=t.files&&t.files[0];if(f)nieuweMaaltijd(f);return}
  if(t.id==='kals'){kalSoort=t.value;render();return}
- if(d.fk){const r=mem[d.fk];if(r)put(d.fk,{...r,kh:t.value===''?'':Math.max(0,+t.value)});render();return}
+ if(d.fk||d.fe){const k=d.fk||d.fe,r=mem[k];if(r)put(k,{...r,[d.fk?'kh':'eiwit']:t.value===''?'':Math.max(0,+t.value)});bewaard();ververs();return}
  if(d.m){const x=D(cur);setD(cur,{med:{...(x.med||{}),[d.m]:t.checked}});render()}
  else if(d.mi!==undefined){const s=S(),m=(s.meds||[]).map(z=>({...z}));m[+d.mi][d.mk]=t.value;put('set',{...s,meds:m})}
  else if(d.c){setD(cur,{[d.c]:t.checked});render()}
- else if(d.f){setD(cur,{[d.f]:t.value});if(d.f!=='note')render()}
- else if(d.n){setD(cur,{[d.n]:t.value===''?'':+t.value});render()}
+ else if(d.f){setD(cur,{[d.f]:t.value});if(t.tagName==='SELECT')render();else{bewaard();ververs()}}
+ else if(d.n){setD(cur,{[d.n]:t.value===''?'':+t.value});bewaard();ververs()}
  else if(d.wd){setD(d.wd,{dienst:t.value});render()}
- else if(d.s){const v=t.type==='number'?(t.value===''?'':+t.value):t.value;if(d.s==='start'&&!v)return;put('set',{...S(),[d.s]:v});head()}
+ else if(d.s){const v=t.type==='number'?(t.value===''?'':+t.value):t.value;if(d.s==='start'&&!v)return;put('set',{...S(),[d.s]:v});bewaard();head()}
  else if(d.r){put('set',{...S(),rooster:{...S().rooster,[d.r]:t.type==='checkbox'?t.checked:t.value}});render()}
  else if(d.kd!==undefined){const s=S(),i=+d.kd,k=t.checked?[...new Set([...s.kracht,i])]:s.kracht.filter(z=>z!==i);put('set',{...s,kracht:k})}});
+// Opslaan: alles wordt al bewaard zodra je een veld verlaat; de knop maakt dat zichtbaar en rondt af.
+let vuil=false;
+function bewaard(){vuil=false;const st=document.getElementById('st');st.textContent='Opgeslagen ✓';document.getElementById('save').classList.remove('pri')}
+function opslaan(){const a=document.activeElement;if(a&&main.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))a.blur();bewaard();toast('Opgeslagen ✓')}
+main.addEventListener('input',e=>{if(e.target.matches('input[type=number],input[type=text],textarea')){vuil=true;document.getElementById('st').textContent='Niet opgeslagen';document.getElementById('save').classList.add('pri')}});
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();e.target.blur()}});
+document.addEventListener('click',e=>{const b=e.target.closest('#save,#toast button');if(!b)return;if(b.id==='save')opslaan();else if(undo){const f=undo;undo=null;naToast=null;document.getElementById('toast').hidden=true;f();toast('Hersteld')}});
+// Telefoon sluit de app of wisselt van app: open veld eerst bewaren.
+const vastleggen=()=>{const a=document.activeElement;if(vuil&&a&&main.contains(a))a.blur()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)vastleggen()});window.addEventListener('pagehide',vastleggen);
 window.addEventListener('hashchange',render);
 render();
 

@@ -98,5 +98,5 @@ test("csv: één regel per dag, Nederlandse komma's, veilig quoten", () => {
   assert.ok(r[1].startsWith("2026-12-15;vroeg;"));
   assert.ok(r[1].includes(";2,5;Buik links;"));
   assert.ok(r[2].includes(";119,4;"));
-  assert.ok(r[2].includes(';30;;;"zei ""hoi""; klaar"'));
+  assert.ok(r[2].includes(';30;;;;"zei ""hoi""; klaar"')); // kh, eiwit, mg, plek, notitie
 });
