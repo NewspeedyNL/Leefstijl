@@ -8,6 +8,10 @@ Persoonlijke leefstijl-app voor de telefoon: medicijnen, water, eten (foto's + k
 - Kalender: dagscore, water of gevoel per maand, met injecties en diensten erin, en een reeks goede dagen.
 - 5-ploegenrooster: patroon (bijv. `VVLLNN----`) plus startdag; een dag met een eigen keuze wint.
 - Injecties: vergeten dosis volgens de bijsluiter (binnen 4 dagen inhalen, anders overslaan; minstens 3 dagen ertussen).
+- Opslaan: alles wordt bewaard zodra je een veld verlaat (of op Enter); de Opslaan-balk onderin bevestigt het. Elk invoerveld heeft een prullenbak, metingen, maaltijden en injecties ook; wissen kun je 7 seconden ongedaan maken.
+- Gewicht: voortgang naar streefgewicht, % kwijt, mijlpalen, gem. per week. Bloedsuiker en buikomvang met eigen lijst en grafiek.
+- Eten: koolhydraten én eiwit per maaltijd (Claude schat beide).
+- Injecties: wekelijkse herinnering in je eigen agenda (.ics).
 - Export als CSV voor arts of diëtist.
 - Tests: `npm test` (draait ook automatisch op GitHub).
 
