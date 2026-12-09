@@ -1,5 +1,6 @@
 import * as L from "./logic.js";
 import { DEF, MT, MN, SITES, SHIFT, MEALS } from "./config.js";
+import * as F from "./voeding.js";
 const {pad,ds,pd,add,diff,esc,DAG,MND,nice}=L;
 const TODAY=ds(new Date());
 let mem={},db=null,uid=null,cur=TODAY,wk=0;
@@ -56,6 +57,8 @@ function vVandaag(){const x=D(cur),w=Math.max(1,weekNo(cur)),sh=dienst(cur),[n,t
  h+='<label>Misselijkheid<select data-f="mis">'+['geen','licht','matig','erg'].map((v,i)=>'<option value="'+i+'"'+(+(x.mis||0)===i?' selected':'')+'>'+v+'</option>').join('')+'</select></label>';
  h+='<div class="row">'+[['braken','Braken'],['diarree','Diarree'],['obstipatie','Verstopping']].map(([k,t])=>'<label class="chk" style="border:0"><input type="checkbox" data-c="'+k+'"'+(x[k]?' checked':'')+'>'+t+'</label>').join('')+'</div>';
  h+=veld('Notitie','note',x.note,2,'t');
+ const vm=mem[wkKey(F.maandag(cur))],vr=vm&&F.recept(vm.dag[(pd(cur).getDay()+6)%7]);
+ if(vr)h+='<div class="box"><b>Vanavond:</b> '+esc(vr.naam)+'<br><span class="note">Jij: '+esc(vr.jij)+'</span> <a href="#menu">Weekmenu</a></div>';
  h+='<h3>Eetmomenten · '+SHIFT[sh]+'</h3>'+MEALS[sh].map(m=>'<div class="meal"><b>'+m[0]+'</b><div><strong>'+m[1]+'</strong><small>'+m[2]+'</small></div></div>').join('');
  if(L.heeftData(x))h+='<p style="margin-top:18px"><button data-a="dagwis">'+BIN+' Alles van '+(cur===TODAY?'vandaag':nice(cur))+' wissen</button></p>';
  return h}
@@ -84,7 +87,7 @@ async function nieuweMaaltijd(file){const moment=document.getElementById('fm').v
   if(sample&&(blob||tekst)){try{const opts=blob?{images:[blob]}:{};let r=null;try{r=L.parseKh(await sample.json(L.KH_PROMPT(moment,tekst),opts))}catch(e){r=L.parseKh((await sample(L.KH_PROMPT(moment,tekst),opts)).text)}
    if(r)Object.assign(rec,r);else melding='Claude kon geen schatting maken. Vul het getal zelf in.'}catch(e){melding=e&&e.code==='rate_limited'?'Even te veel verzoeken, probeer het zo opnieuw.':'Schatten lukte nu niet. Vul het getal zelf in.'}}
  }finally{bezig=false;put(k,rec);render()}}
-function vEten(){const s=S();return vFotos()+'<h2>Eten bij Mounjaro</h2><div class="warn">Mounjaro remt je eetlust. Juist dan zijn eiwit, water en groente belangrijk. Gebruik je ook insuline of andere bloedsuikerverlagers, overleg dan met je arts over de kans op een hypo. Wees zuinig met alcohol.</div>'+
+function vEten(){const s=S();return vFotos()+'<p class="box">Twijfel je wat mag? Kijk bij <a href="#menu" data-gids="1">Menu › Wat mag ik?</a> (stoplicht met koolhydraten per portie) en plan je week met boodschappenlijst.</p><h2>Eten bij Mounjaro</h2><div class="warn">Mounjaro remt je eetlust. Juist dan zijn eiwit, water en groente belangrijk. Gebruik je ook insuline of andere bloedsuikerverlagers, overleg dan met je arts over de kans op een hypo. Wees zuinig met alcohol.</div>'+
  '<h3>Afspraken zorgverlener</h3><ul><li>Eet van een klein bord</li><li>Eet voeding, geen vulling</li><li><b>Zeer terughoudend met koolhydraten</b></li><li>Geen of weinig zoetstoffen, zoet verminderen</li><li>Durf je portie te verkleinen</li><li>2 tot 3 liter water per dag</li><li>3 vaste maaltijden; eind van de middag zo nodig stukje fruit of wat noten</li><li>Bewegen opbouwen naar 1 uur matig/intensief per dag</li></ul><h3>Je bord</h3><div class="grid2"><div class="box"><b>½ groente</b><br><span class="note">Alle soorten, ook diepvries</span></div><div class="box"><b>¼ eiwit</b><br><span class="note">Kip, vis, ei, peulvruchten, kwark</span></div><div class="box"><b>Weinig koolhydraten</b><br><span class="note">Zeer terughoudend. Liever geen, anders klein en volkoren</span></div><div class="box"><b>Water</b><br><span class="note">'+s.water+' glazen = '+(s.water/4)+' L per dag</span></div></div>'+
  '<h3>Dagdoelen</h3><table><tr><th>Wat</th><th class="num">Doel</th></tr><tr><td>Eiwit</td><td class="num">± '+s.prot+' g (aanname)</td></tr><tr><td>Koolhydraten</td><td class="num">zo weinig mogelijk</td></tr><tr><td>Groente</td><td class="num">250 g</td></tr><tr><td>Fruit</td><td class="num">max 1 stukje</td></tr><tr><td>Water</td><td class="num">'+(s.water/4)+' L+</td></tr></table>'+
  '<h3>Ruilen</h3><table class="stack"><tr><th>Nu</th><th>Liever</th></tr>'+[['Frisdrank, sap, light/zero','Water, spa, thee'],['Zoetjes in koffie/thee','Zonder; went binnen 2 weken'],['Witbrood, croissant','Eieren of kwark; anders 1 snee volkoren'],['Chips, koek','Noten 25 g, kaas, komkommer'],['Snack- of fastfood','Kip/vis met groente uit de pan'],['Zoete yoghurt','Magere kwark of skyr naturel'],['Bord pasta/rijst','Extra groente, hooguit een paar lepels volkoren'],['Bier, wijn','Alcoholvrij of niet; alcohol verhoogt hypo- en misselijkheidsrisico']].map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>'+
@@ -152,7 +155,37 @@ function vKalender(){const s=S();if(!kal){const d=pd(cur);kal={j:d.getFullYear()
  h+='<div class="kal">'+['ma','di','wo','do','vr','za','zo'].map(d=>'<span>'+d+'</span>').join('')+w.flat().map(c=>{if(!c)return '<i></i>';const sh=dienst(c.dag);return '<button data-cal="'+c.dag+'" class="'+(c.dag===cur?'nu':'')+(inj.has(c.dag)||(L.isInjDay(s.start,c.dag)&&c.dag>TODAY)?' inj':'')+'"'+(c.dag>TODAY?' disabled':'')+(c.v?' style="background:'+L.kleurVoor(kalSoort,c.v)+';color:#fff"':'')+' aria-label="'+nice(c.dag)+(c.v?', niveau '+c.v:'')+'">'+(c.v&&kalSoort==='stem'?L.SMILEYS[c.v-1][1]:c.d)+(sh!=='vrij'?'<small>'+sh[0].toUpperCase()+'</small>':'')+'</button>'}).join('')+'</div>';
  h+='<p class="note">Kleur: rood = weinig, groen = veel gehaald. Stip = injectie. V/L/N = dienst. Tik een dag om hem in te vullen. Een dag gemist? Geen probleem, maar probeer nooit twee dagen achter elkaar te missen.</p>';
  return h}
-const V={vandaag:vVandaag,kalender:vKalender,gevoel:vGevoel,week:vWeek,eten:vEten,injecties:vInj,gewicht:vGewicht,instellingen:vSet};
+// Menu: weekmenu, boodschappen, voedingsgids, recepten
+let mv='week',mwk=0,gq='',gk='';
+const wkKey=m=>'w-'+m,mijd=()=>S().mijd||[];
+const weekMenu=m=>mem[wkKey(m)];
+const momentNu=()=>{const h=new Date().getHours();return h<10?'Ontbijt':h<15?'Lunch':h<21?'Avondeten':'Tussendoor'};
+function maakWeek(m){const ds7=Array.from({length:7},(_,i)=>add(m,i)),vorige=weekMenu(add(m,-7))?.dag||[];
+ return F.planWeek(m,{mijd:mijd(),vorige,diensten:ds7.map(dienst)})}
+const DIENSTTIP={vroeg:'Vroege dienst: ontbijt om 05:15 en lunch mee. Avondeten gewoon met het gezin.',laat:'Late dienst (14–22): jouw warme maaltijd om 13:00, bijv. een restje. Het gezin eet dit; neem een portie mee voor je pauze.',nacht:'Nachtdienst: eet dit om 18:00 met het gezin. Neem iets lichts mee voor 01:30.'};
+function seg(){return '<div class="seg" role="group">'+[['week','Week'],['shop','Boodschappen'],['gids','Wat mag?'],['rec','Recepten']].map(([k,t])=>'<button data-mv="'+k+'" aria-pressed="'+(mv===k)+'">'+t+'</button>').join('')+'</div>'}
+function receptHtml(r,extra=''){return '<details class="rec"><summary>'+esc(r.naam)+' <span class="note">· '+r.min+' min · ± '+r.kh+' g kh voor jou'+(r.tags.includes('vis')?' · vis':'')+'</span></summary><p><b>Jij:</b> '+esc(r.jij)+'<br><b>Kids:</b> '+esc(r.kids)+'</p><p class="note">Voor 4 personen: '+r.ingr.map(i=>esc(i[0])+' '+F.hoeveel({n:i[1],e:i[2]})).join(', ')+'</p><p>'+esc(r.stappen)+'</p>'+extra+'</details>'}
+function vMenu(){let h=seg();const m=add(F.maandag(TODAY),mwk*7),w=weekMenu(m),s=S();
+ const kop='<div class="row"><button data-a="mw-" aria-label="Vorige week">‹</button><h2 style="margin:0;flex:1;text-align:center">Week van '+nice(m)+'</h2><button data-a="mw+" aria-label="Volgende week">›</button></div>';
+ if(mv==='week'){h+=kop;
+  if(!w)return h+'<p>Nog geen menu voor deze week. Ik maak een voorstel op basis van je diensten: snelle gerechten op werkdagen, elke dag een gezinsmaaltijd met een variant voor jou en voor de kids.</p><p><button class="pri" data-a="mplan">Maak weekmenu</button></p><div class="grid2"><label>Personen<input type="number" inputmode="numeric" data-s="personen" value="'+esc(s.personen)+'"></label><label class="chk" style="border:0"><input type="checkbox" data-mijd="vis"'+(mijd().includes('vis')?' checked':'')+'>Geen vis</label></div>';
+  h+=w.dag.map((id,i)=>{const d=add(m,i),r=F.recept(id),sh=dienst(d),o=F.ONTBIJT[(i+mwk)%F.ONTBIJT.length],l=F.LUNCH[(i+2*mwk+1)%F.LUNCH.length];
+   return '<div class="mday'+(d===TODAY?' today':'')+'"><div class="row"><b style="flex:1">'+nice(d)+(sh!=='vrij'?' <span class="tag">'+sh+'</span>':'')+'</b><button data-mwis="'+i+'" aria-label="Ander gerecht voor '+nice(d)+'">↻ Wissel</button></div>'+(r?receptHtml(r):'')+'<small>Ontbijt: '+esc(o[0])+' · Lunch: '+esc(l[0])+'</small>'+(DIENSTTIP[sh]?'<small>'+DIENSTTIP[sh]+'</small>':'')+'</div>'}).join('');
+  const kh=w.dag.map(F.recept).filter(Boolean).reduce((a,r)=>a+r.kh,0);
+  h+='<p class="note">Avondeten voor jou gemiddeld ± '+Math.round(kh/7)+' g koolhydraten. Meenemen naar je dienst: '+F.MEENEEM.slice(0,5).join(', ').toLowerCase()+'.</p><p><button data-a="mshop" class="pri">Boodschappenlijst</button> <button data-a="mplan">Opnieuw plannen</button></p><p class="note">Liever samen plannen? Vraag in de Claude-chat "plan volgende week" en noem wat je in huis hebt of waar je zin in hebt.</p>';
+  return h}
+ if(mv==='shop'){h+=kop;if(!w)return h+'<p>Maak eerst een weekmenu, dan staat hier je lijst.</p><p><button class="pri" data-a="mplan">Maak weekmenu</button></p>';
+  const g=F.boodschappen(w.dag,s.personen),af=w.af||{},n=g.reduce((a,[,l])=>a+l.length,0),klaar=g.reduce((a,[,l])=>a+l.filter(o=>af[o.naam]).length,0);
+  h+='<p>'+klaar+' van '+n+' in je mandje · voor '+esc(s.personen)+' personen, inclusief ontbijt- en lunchbasis.</p><p><button class="pri" data-a="mdeel">Delen / kopiëren</button> <button data-a="mreset">Vinkjes weg</button></p>';
+  h+=g.map(([a,l])=>'<h3>'+a+'</h3>'+l.map(o=>'<label class="shop'+(af[o.naam]?' af':'')+'"><input type="checkbox" data-af="'+esc(o.naam)+'"'+(af[o.naam]?' checked':'')+'><span>'+esc(o.naam)+' <span class="note">'+F.hoeveel(o)+'</span></span></label>').join('')).join('');
+  return h+'<p class="note">Tip voor Jumbo en Lidl: diepvriesgroente, bloemkoolrijst en kipdijfilet zijn goedkoop en snel. Kijk op het etiket naar "koolhydraten, waarvan suikers": liefst onder 5 g per 100 g.</p>'}
+ if(mv==='gids'){h+='<h2>Wat mag ik?</h2><div class="grid2">'+Object.entries(F.KLEUREN).map(([k,[t,c]])=>'<div class="box"><span class="dot" style="background:'+c+'"></span> <b>'+t+'</b><br><span class="note">'+{g:'Groente, eieren, vlees, kip, kwark naturel, kaas, noten',o:'Peulvruchten, volkoren, aardappel, fruit: klein en bij een maaltijd',r:'Wit brood, witte rijst/pasta, friet, zoet, frisdrank, sap'}[k]+'</span></div>').join('')+'<div class="box"><b>Je bord</b><br><span class="note">½ groente · ¼ eiwit · hooguit ¼ oranje</span></div></div>';
+  h+='<div class="row" style="margin-top:10px"><input type="search" id="gq" placeholder="Zoek, bijv. brood of rijst" value="'+esc(gq)+'" style="flex:1" aria-label="Zoek voedingsmiddel"></div><div class="seg" role="group">'+[['','Alles'],['g','Vrij'],['o','Klein'],['r','Liever niet']].map(([k,t])=>'<button data-gk="'+k+'" aria-pressed="'+(gk===k)+'">'+t+'</button>').join('')+'</div><div id="glijst">'+gidsLijst()+'</div>';
+  return h+'<p class="note">Koolhydraten (kh) en eiwit per portie zijn afgeronde schattingen. Met + zet je het direct bij Eten van vandaag. Een diëtist kan je eigen dagdoel bepalen.</p>'}
+ return h+'<h2>Recepten</h2><p class="note">Gezinsgerechten van hooguit 30 minuten voor 4 personen. Jij eet de groente-variant, de kids krijgen er hun koolhydraten bij.</p>'+F.RECEPTEN.map(r=>receptHtml(r,'<label>Zet op<select data-rop="'+r.id+'"><option value="">kies een dag</option>'+Array.from({length:7},(_,i)=>'<option value="'+i+'">'+nice(add(m,i))+'</option>').join('')+'</select></label>')).join('')}
+function gidsLijst(){const r=F.zoekVoeding(gq,gk);if(!r.length)return '<p class="note">Niets gevonden. Twijfel? Groente en eiwit zijn bijna altijd goed.</p>';
+ return F.GROEPEN.map(g=>{const l=r.filter(v=>v[1]===g);return l.length?'<h3>'+g+'</h3>'+l.map(v=>'<div class="food"><span class="dot" style="background:'+F.KLEUREN[v[5]][1]+'" title="'+F.KLEUREN[v[5]][0]+'"></span><span>'+esc(v[0])+'<small>'+esc(v[2])+(v[6]?' · '+esc(v[6]):'')+'</small></span><span class="num"><b>'+v[3]+' g</b> kh<small>'+v[4]+' g eiwit</small></span><button data-gadd="'+esc(v[0])+'" aria-label="'+esc(v[0])+' toevoegen aan vandaag">+</button></div>').join(''):''}).join('')}
+const V={menu:vMenu,vandaag:vVandaag,kalender:vKalender,gevoel:vGevoel,week:vWeek,eten:vEten,injecties:vInj,gewicht:vGewicht,instellingen:vSet};
 function tab(){const t=V[location.hash.slice(1)]?location.hash.slice(1):'vandaag';return t}
 function sel(el){if(!el||el===document.body||!main.contains(el))return null;if(el.id)return '#'+CSS.escape(el.id);const a=Object.entries(el.dataset);return a.length?el.tagName.toLowerCase()+a.map(([k,v])=>'[data-'+k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join(''):null}
 /** Werkt alleen de kop en de voortgangsbalk bij, zodat je focus en toetsenbord blijven staan. */
@@ -188,6 +221,16 @@ main.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  else if(b.dataset.wis){const k=b.dataset.wis,d=cur,oud=x[k];if(oud===''||oud==null){const el=b.parentNode.querySelector('input,textarea');if(el)el.value='';return}setD(d,{[k]:''});render();toast('Gewist',()=>{setD(d,{[k]:oud});render()})}
  else if(a==='dagwis'){const d=cur,oud=wis('d-'+d);render();if(oud)toast('Dag gewist',()=>{put('d-'+d,oud);render()})}
  else if(a==='gvwis'){const d=cur,oud=Object.fromEntries(SCH.map(([k])=>[k,x[k]??''])),leeg=Object.fromEntries(SCH.map(([k])=>[k,'']));setD(d,leeg);render();toast('Scores gewist',()=>{setD(d,oud);render()})}
+ else if(b.dataset.mv){mv=b.dataset.mv;render()}
+ else if(a==='mw-'||a==='mw+'){mwk+=a==='mw+'?1:-1;render()}
+ else if(a==='mplan'){const m=add(F.maandag(TODAY),mwk*7),oud=weekMenu(m);put(wkKey(m),{...(oud||{}),dag:maakWeek(m),af:{}});mv='week';render();if(oud)toast('Nieuw weekmenu',()=>{put(wkKey(m),oud);render()})}
+ else if(b.dataset.mwis!==undefined){const m=add(F.maandag(TODAY),mwk*7),w=weekMenu(m),i=+b.dataset.mwis,dag=[...w.dag];dag[i]=F.wissel(dag[i],dag,mijd());put(wkKey(m),{...w,dag});render()}
+ else if(a==='mshop'){mv='shop';render();scrollTo(0,0)}
+ else if(a==='mreset'){const m=add(F.maandag(TODAY),mwk*7);put(wkKey(m),{...weekMenu(m),af:{}});render()}
+ else if(a==='mdeel'){const m=add(F.maandag(TODAY),mwk*7),w=weekMenu(m),t='Boodschappen week van '+nice(m)+'\n\n'+F.lijstTekst(F.boodschappen(w.dag,S().personen),w.af);
+  if(navigator.share)navigator.share({text:t}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Lijst gekopieerd')).catch(()=>toast('Kopiëren lukte niet'))}
+ else if(b.dataset.gk!==undefined){gk=b.dataset.gk;render()}
+ else if(b.dataset.gadd){const v=F.VOEDING.find(x=>x[0]===b.dataset.gadd);if(!v)return;const k='f-'+TODAY+'-'+Date.now();put(k,{moment:momentNu(),tekst:v[0]+' ('+v[2]+')',gerecht:v[0]+' ('+v[2]+')',kh:v[3],eiwit:v[4],t:Date.now()});toast(v[0]+' bij Eten gezet: '+v[3]+' g kh',()=>{wis(k);render()})}
  else if(a==='ics'){const t=L.injectieIcs(S().start,S().injtijd);try{const u=URL.createObjectURL(new Blob([t],{type:'text/calendar'})),l=document.createElement('a');l.href=u;l.download='mounjaro-injectie.ics';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Agenda-bestand gemaakt. Open het om de herinnering toe te voegen.')}catch(e){toast('Downloaden lukte niet.')}}
  else if(a==='madd'){const s=S();put('set',{...s,meds:[...(s.meds||[]),{id:'m'+Date.now(),n:'Nieuw medicijn',d:'1 tablet',m:'ontbijt',x:''}]});render()}
  else if(a==='mdel'){const s=S(),oud=s.meds||[];put('set',{...s,meds:oud.filter((z,i)=>i!==+b.dataset.i)});render();toast('Medicijn verwijderd',()=>{put('set',{...S(),meds:oud});render()})}
@@ -200,6 +243,9 @@ main.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
 main.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='ff'){const f=t.files&&t.files[0];if(f)nieuweMaaltijd(f);return}
  if(t.id==='kals'){kalSoort=t.value;render();return}
+ if(d.mijd){const s=S(),l=s.mijd||[];put('set',{...s,mijd:t.checked?[...new Set([...l,d.mijd])]:l.filter(x=>x!==d.mijd)});return}
+ if(d.af!==undefined){const m=add(F.maandag(TODAY),mwk*7),w=weekMenu(m);put(wkKey(m),{...w,af:{...(w.af||{}),[d.af]:t.checked}});render();return}
+ if(d.rop!==undefined&&t.value!==''){const m=add(F.maandag(TODAY),mwk*7),w=weekMenu(m)||{dag:maakWeek(m),af:{}},dag=[...w.dag];dag[+t.value]=d.rop;put(wkKey(m),{...w,dag});toast(F.recept(d.rop).naam+' staat op '+nice(add(m,+t.value)));t.value='';return}
  if(d.fk||d.fe){const k=d.fk||d.fe,r=mem[k];if(r)put(k,{...r,[d.fk?'kh':'eiwit']:t.value===''?'':Math.max(0,+t.value)});bewaard();ververs();return}
  if(d.m){const x=D(cur);setD(cur,{med:{...(x.med||{}),[d.m]:t.checked}});render()}
  else if(d.mi!==undefined){const s=S(),m=(s.meds||[]).map(z=>({...z}));m[+d.mi][d.mk]=t.value;put('set',{...s,meds:m})}
@@ -215,11 +261,13 @@ let vuil=false;
 function bewaard(){vuil=false;const st=document.getElementById('st');st.textContent='Opgeslagen ✓';document.getElementById('save').classList.remove('pri')}
 function opslaan(){const a=document.activeElement;if(a&&main.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))a.blur();bewaard();toast('Opgeslagen ✓')}
 main.addEventListener('input',e=>{if(e.target.matches('input[type=number],input[type=text],textarea')){vuil=true;document.getElementById('st').textContent='Niet opgeslagen';document.getElementById('save').classList.add('pri')}});
+main.addEventListener('input',e=>{if(e.target.id==='gq'){gq=e.target.value;const el=document.getElementById('glijst');if(el)el.innerHTML=gidsLijst()}});
 main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'){e.preventDefault();e.target.blur()}});
 document.addEventListener('click',e=>{const b=e.target.closest('#save,#toast button');if(!b)return;if(b.id==='save')opslaan();else if(undo){const f=undo;undo=null;naToast=null;document.getElementById('toast').hidden=true;f();toast('Hersteld')}});
 // Telefoon sluit de app of wisselt van app: open veld eerst bewaren.
 const vastleggen=()=>{const a=document.activeElement;if(vuil&&a&&main.contains(a))a.blur()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)vastleggen()});window.addEventListener('pagehide',vastleggen);
+main.addEventListener('click',e=>{if(e.target.closest('[data-gids]'))mv='gids'},true);
 window.addEventListener('hashchange',render);
 render();
 
