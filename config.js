@@ -1,5 +1,5 @@
 // Persoonlijke standaardinstellingen. Alles is in de app bij Instellingen aan te passen.
-export const DEF={k:'set',start:'2026-12-15',kg0:"",len:"",goal:'',prot:100,water:10,steps0:4000,kracht:[1,4],rooster:{aan:false,patroon:'VVLLNN----',anker:'2026-12-15'},meds:[]};
+export const DEF={k:'set',start:'2026-12-15',kg0:"",len:"",goal:'',prot:100,water:10,steps0:4000,kracht:[1,4],rooster:{aan:false,patroon:'VVLLNN----',anker:'2026-12-15'},meds:[],personen:4,mijd:[]};
 export const MT={vrij:{ontbijt:'08:00',avond:'18:00',slapen:'23:00'},vroeg:{ontbijt:'05:15',avond:'18:00',slapen:'21:30'},laat:{ontbijt:'09:00',avond:'13:00',slapen:'00:00'},nacht:{ontbijt:'14:00',avond:'18:00',slapen:'06:30'}},MN={ontbijt:'Bij ontbijt',avond:'Bij avondeten',slapen:'Voor het slapen'};
 export const SITES=['Buik links','Buik rechts','Dij links','Dij rechts'];
 export const SHIFT={vrij:'Vrij',vroeg:'Vroege dienst (06–14)',laat:'Late dienst (14–22)',nacht:'Nachtdienst (22–06)'};
